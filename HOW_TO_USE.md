@@ -2,6 +2,40 @@
 
 Step-by-step guide for the Shorts pipeline and the simpler split scripts.
 
+## Configure once: `video_settings.ini`
+
+Edit **`video_settings.ini`** in this folder (do not edit paths inside each `.py` file).
+
+| Section / key | Purpose |
+|---------------|---------|
+| `[paths]` `input_file` | Full path to source video |
+| `[paths]` `output_folder` | Where clips are saved |
+| `[paths]` `end_card_image` | PNG for end-card scripts |
+| `[names]` `output_filename_prefix` | Files: `shorts_part_01.mp4`, `shorts_part_02.mp4`, … |
+| `[names]` `part_label_format` | On-screen text; `{n}` → 1, 2, 3… (default `Part {n}`) |
+| `[timing]` | Chunk lengths, end-card seconds (see file comments) |
+
+Run any tool (settings load automatically):
+
+```bash
+python3 run_from_config.py --list
+python3 run_from_config.py shorts-end-card
+```
+
+Or call a script directly:
+
+```bash
+python3 split_video_shorts_parts_with_end_card.py
+```
+
+Use another config path:
+
+```bash
+export VIDEO_SETTINGS=/path/to/my_video_settings.ini
+```
+
+Template: copy **`video_settings.example.ini`** to **`video_settings.ini`** on a new machine.
+
 ---
 
 ## Recommended: Shorts with part labels + end card

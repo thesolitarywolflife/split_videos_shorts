@@ -4,45 +4,47 @@ import re
 import math
 import subprocess
 
-# -----------------------------
-# SETTINGS
-# -----------------------------
-
-FFMPEG = os.path.expanduser("~/bin/ffmpeg")
-
-INPUT_FILE = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/input/sample.mp4"
+from load_video_config import (
+    ensure_file_exists,
+    load_video_config,
+    part_filename,
+    part_label,
+    require_ffmpeg,
 )
 
-OUTPUT_FOLDER = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/output"
-)
+# -----------------------------
+# SETTINGS (from video_settings.ini)
+# -----------------------------
 
-CHUNK_DURATION = 170       # 2m 50s content + 10s end card = 3 minutes total
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_CFG = load_video_config(_SCRIPT_DIR)
+
+FFMPEG = require_ffmpeg()
+
+INPUT_FILE = _CFG["input_file"]
+OUTPUT_FOLDER = _CFG["output_folder"]
+OUTPUT_PREFIX = _CFG["output_filename_prefix"]
+
+CHUNK_DURATION = _CFG["chunk_duration"]
 VERTICAL_WIDTH = 1080
 VERTICAL_HEIGHT = 1920
-LABEL_DURATION = 10        # Show Part label for first 10 seconds
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-END_CARD_IMAGE = os.path.join(_SCRIPT_DIR, "kailasha_shorts_end_card.png")
-END_CARD_DURATION = 10    # Show promotional card at the end of every Short
+LABEL_DURATION = _CFG["label_duration"]
+END_CARD_IMAGE = _CFG["end_card_image"]
+END_CARD_DURATION = _CFG["end_card_duration"]
+
+print(f"Using config: {_CFG['config_path']}")
 
 # -----------------------------
 # CHECK FILES
 # -----------------------------
 
-if not os.path.isfile(FFMPEG):
-    raise FileNotFoundError(f"FFmpeg not found at: {FFMPEG}")
-
-if not os.path.isfile(INPUT_FILE):
-    raise FileNotFoundError(f"Input video not found: {INPUT_FILE}")
-
-if not os.path.isfile(END_CARD_IMAGE):
-    raise FileNotFoundError(
-        f"End-card image not found: {END_CARD_IMAGE}\n"
-        "Copy kailasha_shorts_end_card.png to this location or update END_CARD_IMAGE."
-    )
+ensure_file_exists(INPUT_FILE, "Input video", _CFG["config_path"])
+ensure_file_exists(
+    END_CARD_IMAGE,
+    "End-card image",
+    _CFG["config_path"],
+    ini_key="end_card_image",
+)
 
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
@@ -96,14 +98,14 @@ for part in range(total_parts):
 
     output_file = os.path.join(
         OUTPUT_FOLDER,
-        f"Short_Part_{part_number:02d}.mp4"
+        part_filename(OUTPUT_PREFIX, part_number),
     )
     temp_video = os.path.join(
         OUTPUT_FOLDER,
-        f"Short_Part_{part_number:02d}_temp.mp4"
+        part_filename(OUTPUT_PREFIX, part_number, temp=True),
     )
 
-    label_text = f"Part {part_number}"
+    label_text = part_label(_CFG, part_number)
 
     print(f"\nProcessing {label_text}...")
     print(f"Start: {start_time:.2f}s")
@@ -130,6 +132,8 @@ for part in range(total_parts):
         f"enable='between(t,0,{LABEL_DURATION})'"
     )
 
+    has_audio = "Audio:" in result.stderr
+
     command = [
         FFMPEG,
         "-y",
@@ -141,18 +145,14 @@ for part in range(total_parts):
         "-preset", "medium",
         "-crf", "20",
         "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-movflags", "+faststart",
-        temp_video
     ]
+    if has_audio:
+        command += ["-c:a", "aac", "-b:a", "192k"]
+    else:
+        command.append("-an")
+    command += ["-movflags", "+faststart", temp_video]
 
-    # First render the video part with its existing Part label.
     subprocess.run(command, check=True)
-
-    # Detect whether the source contains audio so the final pass works
-    # with both videos that have audio and videos without audio.
-    has_audio = "Audio:" in result.stderr
 
     # Append the 10-second promotional card after the video.
     if has_audio:
@@ -164,9 +164,9 @@ for part in range(total_parts):
             "-i", END_CARD_IMAGE,
             "-filter_complex",
             "[0:v]setpts=PTS-STARTPTS[v0];"
-            "[1:v]scale=1080:1920,setsar=1,setpts=PTS-STARTPTS[v1];"
+            f"[1:v]scale={VERTICAL_WIDTH}:{VERTICAL_HEIGHT},setsar=1,setpts=PTS-STARTPTS[v1];"
             "[v0][v1]concat=n=2:v=1:a=0[v];"
-            "[0:a]apad=pad_dur=10[a]",
+            f"[0:a]apad=pad_dur={END_CARD_DURATION}[a]",
             "-map", "[v]", "-map", "[a]",
             "-t", str(clip_duration + END_CARD_DURATION),
             "-c:v", "libx264", "-preset", "medium", "-crf", "20",
@@ -184,7 +184,7 @@ for part in range(total_parts):
             "-i", END_CARD_IMAGE,
             "-filter_complex",
             "[0:v]setpts=PTS-STARTPTS[v0];"
-            "[1:v]scale=1080:1920,setsar=1,setpts=PTS-STARTPTS[v1];"
+            f"[1:v]scale={VERTICAL_WIDTH}:{VERTICAL_HEIGHT},setsar=1,setpts=PTS-STARTPTS[v1];"
             "[v0][v1]concat=n=2:v=1:a=0[v]",
             "-map", "[v]",
             "-t", str(clip_duration + END_CARD_DURATION),

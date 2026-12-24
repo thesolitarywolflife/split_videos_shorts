@@ -15,7 +15,10 @@ Python utilities that use **FFmpeg** to split long videos into clips for YouTube
 ## Quick start
 
 1. Complete setup in [PREREQUISITES.md](PREREQUISITES.md).
-2. Follow [HOW_TO_USE.md](HOW_TO_USE.md) to configure paths and run the script you need.
+2. Edit **`video_settings.ini`** (input video, output folder, filename prefix, end-card path).
+3. Run `python3 run_from_config.py shorts-end-card` or see [HOW_TO_USE.md](HOW_TO_USE.md).
+
+Use **`run_from_config.py`** to pick which split job to run. Split scripts already name outputs from `output_filename_prefix` in the ini (e.g. `shorts_part_01.mp4`), so you usually do not need a separate rename step.
 
 ## FFmpeg location
 

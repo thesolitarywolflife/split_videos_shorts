@@ -4,36 +4,39 @@ import re
 import math
 import subprocess
 
-# -----------------------------
-# SETTINGS
-# -----------------------------
-
-FFMPEG = os.path.expanduser("~/bin/ffmpeg")
-
-INPUT_FILE = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/input/sample.mp4"
+from load_video_config import (
+    ensure_file_exists,
+    load_video_config,
+    part_filename,
+    part_label,
+    require_ffmpeg,
 )
 
-OUTPUT_FOLDER = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/output"
-)
+# -----------------------------
+# SETTINGS (from video_settings.ini)
+# -----------------------------
 
-CHUNK_DURATION = 180       # 3 minutes per clip
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_CFG = load_video_config(_SCRIPT_DIR)
+
+FFMPEG = require_ffmpeg()
+
+INPUT_FILE = _CFG["input_file"]
+OUTPUT_FOLDER = _CFG["output_folder"]
+OUTPUT_PREFIX = _CFG["output_filename_prefix"]
+
+CHUNK_DURATION = _CFG["chunk_duration_no_end_card"]
 VERTICAL_WIDTH = 1080
 VERTICAL_HEIGHT = 1920
-LABEL_DURATION = 10        # Show Part label for first 10 seconds
+LABEL_DURATION = _CFG["label_duration"]
+
+print(f"Using config: {_CFG['config_path']}")
 
 # -----------------------------
 # CHECK FILES
 # -----------------------------
 
-if not os.path.isfile(FFMPEG):
-    raise FileNotFoundError(f"FFmpeg not found at: {FFMPEG}")
-
-if not os.path.isfile(INPUT_FILE):
-    raise FileNotFoundError(f"Input video not found: {INPUT_FILE}")
+ensure_file_exists(INPUT_FILE, "Input video", _CFG["config_path"])
 
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
@@ -87,10 +90,10 @@ for part in range(total_parts):
 
     output_file = os.path.join(
         OUTPUT_FOLDER,
-        f"Short_Part_{part_number:02d}.mp4"
+        part_filename(OUTPUT_PREFIX, part_number),
     )
 
-    label_text = f"Part {part_number}"
+    label_text = part_label(_CFG, part_number)
 
     print(f"\nProcessing {label_text}...")
     print(f"Start: {start_time:.2f}s")
@@ -117,6 +120,8 @@ for part in range(total_parts):
         f"enable='between(t,0,{LABEL_DURATION})'"
     )
 
+    has_audio = "Audio:" in result.stderr
+
     command = [
         FFMPEG,
         "-y",
@@ -128,11 +133,12 @@ for part in range(total_parts):
         "-preset", "medium",
         "-crf", "20",
         "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-movflags", "+faststart",
-        output_file
     ]
+    if has_audio:
+        command += ["-c:a", "aac", "-b:a", "192k"]
+    else:
+        command.append("-an")
+    command += ["-movflags", "+faststart", output_file]
 
     subprocess.run(command, check=True)
 

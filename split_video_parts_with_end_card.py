@@ -2,63 +2,47 @@
 import os
 import re
 import math
-import shutil
 import subprocess
 
-# -----------------------------
-# SETTINGS
-# -----------------------------
-
-INPUT_FILE = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/input/sample.mp4"
+from load_video_config import (
+    ensure_file_exists,
+    load_video_config,
+    part_filename,
+    part_label,
+    require_ffmpeg,
 )
 
-OUTPUT_FOLDER = (
-    "/Users/balajij_othimani/Documents/Balaji_Doc/"
-    "Kailasha/Projects/output"
-)
-
-CHUNK_DURATION = 170       # 2m 50s content + 10s end card = 3 minutes total
-LABEL_DURATION = 10        # Show Part label for first 10 seconds
-END_CARD_DURATION = 10     # Promotional card at the end of each clip
+# -----------------------------
+# SETTINGS (from video_settings.ini)
+# -----------------------------
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-END_CARD_IMAGE = os.path.join(_SCRIPT_DIR, "kailasha_shorts_end_card.png")
+_CFG = load_video_config(_SCRIPT_DIR)
 
+INPUT_FILE = _CFG["input_file"]
+OUTPUT_FOLDER = _CFG["output_folder"]
+OUTPUT_PREFIX = _CFG["output_filename_prefix"]
 
-def find_ffmpeg():
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        for path in [
-            os.path.expanduser("~/bin/ffmpeg"),
-            "/opt/homebrew/bin/ffmpeg",
-            "/usr/local/bin/ffmpeg",
-        ]:
-            if os.path.isfile(path):
-                return path
-    return ffmpeg
+CHUNK_DURATION = _CFG["chunk_duration"]
+LABEL_DURATION = _CFG["label_duration"]
+END_CARD_DURATION = _CFG["end_card_duration"]
+END_CARD_IMAGE = _CFG["end_card_image"]
 
+FFMPEG = require_ffmpeg()
 
-FFMPEG = find_ffmpeg()
+print(f"Using config: {_CFG['config_path']}")
 
 # -----------------------------
 # CHECK FILES
 # -----------------------------
 
-if not FFMPEG:
-    raise FileNotFoundError(
-        "FFmpeg not found. Install to ~/bin/ffmpeg, Homebrew, or PATH."
-    )
-
-if not os.path.isfile(INPUT_FILE):
-    raise FileNotFoundError(f"Input video not found: {INPUT_FILE}")
-
-if not os.path.isfile(END_CARD_IMAGE):
-    raise FileNotFoundError(
-        f"End-card image not found: {END_CARD_IMAGE}\n"
-        "Keep kailasha_shorts_end_card.png next to this script or update END_CARD_IMAGE."
-    )
+ensure_file_exists(INPUT_FILE, "Input video", _CFG["config_path"])
+ensure_file_exists(
+    END_CARD_IMAGE,
+    "End-card image",
+    _CFG["config_path"],
+    ini_key="end_card_image",
+)
 
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
@@ -118,15 +102,15 @@ for part in range(total_parts):
     clip_duration = min(CHUNK_DURATION, remaining_duration)
 
     part_number = part + 1
-    label_text = f"Part {part_number}"
+    label_text = part_label(_CFG, part_number)
 
     output_file = os.path.join(
         OUTPUT_FOLDER,
-        f"Clip_Part_{part_number:02d}.mp4",
+        part_filename(OUTPUT_PREFIX, part_number),
     )
     temp_video = os.path.join(
         OUTPUT_FOLDER,
-        f"Clip_Part_{part_number:02d}_temp.mp4",
+        part_filename(OUTPUT_PREFIX, part_number, temp=True),
     )
 
     print(f"\nProcessing {label_text}...")

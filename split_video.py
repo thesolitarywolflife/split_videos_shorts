@@ -1,59 +1,48 @@
 
-import subprocess
 import os
-import shutil
+import subprocess
 
-# Video file
-input_file = "/Users/balajij_othimani/Documents/Balaji_Doc/Kailasha/Projects/input/sample.mp4"
+from load_video_config import ensure_file_exists, load_video_config, require_ffmpeg
 
-# Output folder
-output_folder = "/Users/balajij_othimani/Documents/Balaji_Doc/Kailasha/Projects/output"
+# -----------------------------
+# SETTINGS (from video_settings.ini)
+# -----------------------------
 
-# 3 minutes = 180 seconds
-segment_duration = 180
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_CFG = load_video_config(_SCRIPT_DIR)
 
-# Automatically find FFmpeg
-ffmpeg = shutil.which("ffmpeg")
+FFMPEG = require_ffmpeg()
+INPUT_FILE = _CFG["input_file"]
+OUTPUT_FOLDER = _CFG["output_folder"]
+OUTPUT_PREFIX = _CFG["output_filename_prefix"]
+SEGMENT_DURATION = _CFG["segment_duration"]
 
-# Check common Mac installation locations
-if not ffmpeg:
-    for path in [
-        os.path.expanduser("~/bin/ffmpeg"),
-        "/opt/homebrew/bin/ffmpeg",
-        "/usr/local/bin/ffmpeg",
-    ]:
-        if os.path.isfile(path):
-            ffmpeg = path
-            break
+print(f"Using config: {_CFG['config_path']}")
 
-# Stop if FFmpeg is missing
-if not ffmpeg:
-    print("FFmpeg not found!")
-    print("Install it using: brew install ffmpeg")
-    exit(1)
+# -----------------------------
+# CHECK FILES
+# -----------------------------
 
-# Check video exists
-if not os.path.isfile(input_file):
-    print("Video not found:", input_file)
-    exit(1)
+ensure_file_exists(INPUT_FILE, "Input video", _CFG["config_path"])
+os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
-os.makedirs(output_folder, exist_ok=True)
+segment_pattern = os.path.join(OUTPUT_FOLDER, f"{OUTPUT_PREFIX}_%03d.mp4")
 
 command = [
-    ffmpeg,
-    "-i", input_file,
+    FFMPEG,
+    "-i", INPUT_FILE,
     "-map", "0",
     "-c", "copy",
     "-f", "segment",
-    "-segment_time", str(segment_duration),
+    "-segment_time", str(SEGMENT_DURATION),
     "-reset_timestamps", "1",
-    os.path.join(output_folder, "Clip_%03d.mp4")
+    segment_pattern,
 ]
 
-print("Using FFmpeg:", ffmpeg)
-print("Splitting video into 3-minute clips...")
+print(f"Using FFmpeg: {FFMPEG}")
+print("Splitting video into 3-minute clips (stream copy)...")
 
 subprocess.run(command, check=True)
 
 print("All clips created successfully!")
-print("Output folder:", output_folder)
+print("Output folder:", OUTPUT_FOLDER)
